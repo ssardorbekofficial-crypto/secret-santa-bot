@@ -12,7 +12,7 @@ from aiogram.enums import ParseMode
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import Message, CallbackQuery, Update
+from aiogram.types import Message, CallbackQuery, Update, FSInputFile
 from aiohttp import web
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from dotenv import load_dotenv
@@ -115,8 +115,17 @@ async def start(m: Message, state: FSMContext):
         await m.answer(f"{msg}\n\n🎄 <b>{game['title']}</b>\n💰 Budjet: {game['budget']}\n"
                        f"📅 Muddat: {game['deadline']}\n\nNatija qur’adan keyin shaxsiy xabarda keladi.")
         return
-    await m.answer("🎅 <b>Secret Santa</b>ga xush kelibsiz!\n\nDo‘stlaringiz bilan maxfiy sovg‘a almashing.",
-                   reply_markup=menu())
+    welcome_text = ("🎅 <b>Secret Santa</b>ga xush kelibsiz!\n\n"
+                    "Do‘stlaringiz bilan maxfiy sovg‘a almashing. 🎁")
+    animation_path = os.getenv("WELCOME_GIF_PATH", "welcome.gif")
+    if os.path.isfile(animation_path):
+        await m.answer_animation(
+            FSInputFile(animation_path),
+            caption=welcome_text,
+            reply_markup=menu()
+        )
+    else:
+        await m.answer(welcome_text, reply_markup=menu())
 
 
 @dp.callback_query(F.data == "new")
