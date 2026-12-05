@@ -12,7 +12,8 @@ from aiogram.enums import ParseMode
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import Message, CallbackQuery
+from aiogram.types import Message, CallbackQuery, Update
+from aiohttp import web
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from dotenv import load_dotenv
 
@@ -272,11 +273,54 @@ async def help_cmd(m: Message):
     await m.answer("/start — asosiy menyu\n/help — yordam")
 
 
-async def main():
+async def telegram_webhook(request: web.Request):
+    expected = os.getenv("WEBHOOK_SECRET", "").strip()
+    if expected and request.headers.get("X-Telegram-Bot-Api-Secret-Token", "") != expected:
+        raise web.HTTPForbidden(text="Invalid webhook secret")
+    try:
+        payload = await request.json()
+        update = Update.model_validate(payload, context={"bot": bot})
+        await dp.feed_update(bot, update)
+    except Exception:
+        log.exception("Webhook update qayta ishlanmadi")
+        raise web.HTTPBadRequest(text="Invalid update")
+    return web.Response(text="OK")
+
+
+async def health(request: web.Request):
+    return web.json_response({"status": "ok", "service": "secret-santa-bot"})
+
+
+async def on_startup(app: web.Application):
     init_db()
-    log.info("Secret Santa bot ishga tushdi")
-    await dp.start_polling(bot)
+    base_url = os.getenv("RENDER_EXTERNAL_URL") or os.getenv("WEBHOOK_BASE_URL")
+    if not base_url:
+        raise RuntimeError("RENDER_EXTERNAL_URL yoki WEBHOOK_BASE_URL sozlanmagan.")
+    secret = os.getenv("WEBHOOK_SECRET", "").strip()
+    await bot.set_webhook(
+        url=f"{base_url.rstrip('/')}/webhook",
+        secret_token=secret or None,
+        allowed_updates=dp.resolve_used_update_types()
+    )
+    log.info("Telegram webhook sozlandi")
+
+
+async def on_cleanup(app: web.Application):
+    try:
+        await bot.delete_webhook()
+    finally:
+        await bot.session.close()
+
+
+def create_app():
+    app = web.Application()
+    app.router.add_get("/health", health)
+    app.router.add_post("/webhook", telegram_webhook)
+    app.on_startup.append(on_startup)
+    app.on_cleanup.append(on_cleanup)
+    return app
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    port = int(os.getenv("PORT", "10000"))
+    web.run_app(create_app(), host="0.0.0.0", port=port)
