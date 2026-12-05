@@ -67,7 +67,7 @@ def menu():
     k = InlineKeyboardBuilder()
     k.button(text="🎅 Yangi o‘yin yaratish", callback_data="new")
     k.button(text="🎁 Mening sovg‘am", callback_data="gift")
-    k.button(text="📖 Qoidalar", callback_data="rules")
+    k.button(text="📘 Foydalanish yo‘riqnomasi", callback_data="rules")
     k.adjust(1)
     return k.as_markup()
 
@@ -283,10 +283,19 @@ async def my_gift(q: CallbackQuery):
 
 @dp.callback_query(F.data == "rules")
 async def rules(q: CallbackQuery):
-    await q.message.answer("📖 <b>Qoidalar</b>\n\n1. Taklif havolasi orqali qo‘shiling.\n"
-        "2. Tashkilotchi qur’a tashlaydi.\n3. Sizga bitta ishtirokchi maxfiy biriktiriladi.\n"
-        "4. Shu inson uchun sovg‘a tayyorlang.\n5. Sir saqlang!\n\n"
-        "Bot shaxsiy xabar yuborishi uchun avval /start bosing.")
+    await q.message.answer("📘 <b>Secret Santa — foydalanish yo‘riqnomasi</b>\n\n"
+        "🎅 <b>1. O‘yin yaratish</b>\n"
+        "Asosiy menyudan «Yangi o‘yin yaratish» tugmasini bosing. O‘yin nomi, sovg‘a budjeti va topshirish muddatini kiriting. Tashkilotchi avtomatik ravishda ishtirokchilar safiga qo‘shiladi.\n\n"
+        "🔗 <b>2. Do‘stlarni taklif qilish</b>\n"
+        "Bot bergan taklif havolasini do‘stlaringizga yuboring. Har bir ishtirokchi havolani ochib, botga /start bosishi kerak.\n\n"
+        "👥 <b>3. Ishtirokchilarni tekshirish</b>\n"
+        "«Ishtirokchilar» tugmasi orqali ro‘yxatni ko‘ring. Qur’a tashlash uchun kamida 3 kishi qatnashishi kerak.\n\n"
+        "🎲 <b>4. Qur’a tashlash</b>\n"
+        "Tashkilotchi «Qur’a tashlash» tugmasini bosadi. Bot har bir ishtirokchiga boshqa bir ishtirokchini maxfiy biriktiradi. Hech kim o‘ziga o‘zi tushmaydi.\n\n"
+        "🎁 <b>5. Natijani olish</b>\n"
+        "Natija har bir ishtirokchiga bot orqali shaxsiy xabarda yuboriladi. «Mening sovg‘am» tugmasi orqali ham natijani ko‘rish mumkin. Ismni bosib, ishtirokchining Telegram profiliga o‘tish mumkin.\n\n"
+        "🤫 <b>6. Sir saqlang!</b>\n"
+        "Kimga sovg‘a tayyorlayotganingizni boshqalarga aytmang. Botdan xabar olish uchun barcha ishtirokchilar avval /start bosgan bo‘lishi shart.")
     await q.answer()
 
 
