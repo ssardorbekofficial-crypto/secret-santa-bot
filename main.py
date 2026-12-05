@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import logging
 import os
 import random
@@ -348,11 +349,12 @@ async def help_cmd(m: Message):
 
 
 async def telegram_webhook(request: web.Request):
-    expected = os.getenv("WEBHOOK_SECRET", "").strip()
+    # Derive a stable webhook secret from the bot token to avoid Render env mismatches.
+    expected = hashlib.sha256(TOKEN.encode("utf-8")).hexdigest()
     supplied = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
     log.info("Webhook HTTP request received; secret_header_present=%s", bool(supplied))
-    if expected and supplied != expected:
-        log.error("Webhook rejected: configured secret does not match Telegram header")
+    if supplied != expected:
+        log.error("Webhook rejected: Telegram secret header mismatch")
         raise web.HTTPForbidden(text="Invalid webhook secret")
     try:
         payload = await request.json()
@@ -394,11 +396,11 @@ async def on_startup(app: web.Application):
     base_url = os.getenv("RENDER_EXTERNAL_URL") or os.getenv("WEBHOOK_BASE_URL")
     if not base_url:
         raise RuntimeError("RENDER_EXTERNAL_URL yoki WEBHOOK_BASE_URL sozlanmagan.")
-    secret = os.getenv("WEBHOOK_SECRET", "").strip()
+    secret = hashlib.sha256(TOKEN.encode("utf-8")).hexdigest()
     webhook_url = f"{base_url.rstrip('/')}/webhook"
     await bot.set_webhook(
         url=webhook_url,
-        secret_token=secret or None,
+        secret_token=secret,
         allowed_updates=["message", "callback_query"]
     )
     info = await bot.get_webhook_info()
