@@ -129,61 +129,78 @@ async def start(m: Message, state: FSMContext):
 
 
 @dp.callback_query(F.data == "new")
-async def new_game(q: CallbackQuery, state: FSMContext):
-    await state.set_state(NewGame.title)
+async def new_game(q: CallbackQuery):
+    with db() as c:
+        c.execute("""CREATE TABLE IF NOT EXISTS game_drafts (
+            user_id INTEGER PRIMARY KEY, step TEXT NOT NULL,
+            title TEXT, budget TEXT, updated_at TEXT NOT NULL
+        )""")
+        c.execute("""INSERT INTO game_drafts(user_id,step,title,budget,updated_at)
+                     VALUES(?, 'title', NULL, NULL, ?)
+                     ON CONFLICT(user_id) DO UPDATE SET
+                     step='title', title=NULL, budget=NULL, updated_at=excluded.updated_at""",
+                  (q.from_user.id, datetime.now(timezone.utc).isoformat()))
+        c.commit()
     await q.message.answer("🎄 O‘yin nomini yuboring:")
     await q.answer()
 
 
-@dp.message(NewGame.title)
-async def set_title(m: Message, state: FSMContext):
-    v = (m.text or "").strip()
-    if not 3 <= len(v) <= 70:
-        await m.answer("Nom 3–70 belgi bo‘lsin. Qayta kiriting:")
-        return
-    await state.update_data(title=v)
-    await state.set_state(NewGame.budget)
-    await m.answer("💰 Budjetni kiriting. Masalan: 100 000–150 000 so‘m")
-
-
-@dp.message(NewGame.budget)
-async def set_budget(m: Message, state: FSMContext):
-    v = (m.text or "").strip()
-    if not 2 <= len(v) <= 50:
-        await m.answer("Budjet 2–50 belgi bo‘lsin. Qayta kiriting:")
-        return
-    await state.update_data(budget=v)
-    await state.set_state(NewGame.deadline)
-    await m.answer("📅 Sovg‘a topshirish muddatini kiriting. Masalan: 25-dekabr, 18:00")
-
-
-@dp.message(NewGame.deadline)
-async def set_deadline(m: Message, state: FSMContext):
-    v = (m.text or "").strip()
-    if not 2 <= len(v) <= 60:
-        await m.answer("Muddat 2–60 belgi bo‘lsin. Qayta kiriting:")
-        return
-    data = await state.get_data()
-    code = secrets.token_urlsafe(6).replace("-", "").replace("_", "")[:8]
+@dp.message(F.text)
+async def game_creation_steps(m: Message):
+    # SQLite draft keeps the creation flow across server restarts.
     with db() as c:
-        cursor = c.execute("""INSERT INTO games(code,title,budget,deadline,owner_id,created_at)
-                     VALUES(?,?,?,?,?,?)""",
-                  (code, data["title"], data["budget"], v, m.from_user.id,
-                   datetime.now(timezone.utc).isoformat()))
-        game_id = cursor.lastrowid
-        c.execute("""INSERT INTO participants
-                     (game_id,user_id,full_name,username,joined_at)
-                     VALUES(?,?,?,?,?)""",
-                  (game_id, m.from_user.id, m.from_user.full_name,
-                   m.from_user.username, datetime.now(timezone.utc).isoformat()))
-        c.commit()
-    await state.clear()
-    me = await bot.get_me()
-    link = f"https://t.me/{me.username}?start=join_{code}"
-    await m.answer(f"🎉 <b>O‘yin yaratildi!</b>\n\n🎄 {data['title']}\n"
-                   f"💰 {data['budget']}\n📅 {v}\n\n🔗 Taklif havolasi:\n<code>{link}</code>\n\n"
-                   "Siz ham avtomatik ishtirokchi sifatida qo‘shildingiz. Boshqalar botga /start bosishi kerak.",
-                   reply_markup=owner_menu(code))
+        c.execute("""CREATE TABLE IF NOT EXISTS game_drafts (
+            user_id INTEGER PRIMARY KEY, step TEXT NOT NULL,
+            title TEXT, budget TEXT, updated_at TEXT NOT NULL
+        )""")
+        draft = c.execute("SELECT * FROM game_drafts WHERE user_id=?", (m.from_user.id,)).fetchone()
+    if not draft:
+        return
+    v = (m.text or "").strip()
+    if draft["step"] == "title":
+        if not 3 <= len(v) <= 70:
+            await m.answer("Nom 3–70 belgi bo‘lsin. Qayta kiriting:")
+            return
+        with db() as c:
+            c.execute("UPDATE game_drafts SET title=?, step='budget', updated_at=? WHERE user_id=?",
+                      (v, datetime.now(timezone.utc).isoformat(), m.from_user.id))
+            c.commit()
+        await m.answer("💰 Budjetni kiriting. Masalan: 100 000–150 000 so‘m")
+        return
+    if draft["step"] == "budget":
+        if not 2 <= len(v) <= 50:
+            await m.answer("Budjet 2–50 belgi bo‘lsin. Qayta kiriting:")
+            return
+        with db() as c:
+            c.execute("UPDATE game_drafts SET budget=?, step='deadline', updated_at=? WHERE user_id=?",
+                      (v, datetime.now(timezone.utc).isoformat(), m.from_user.id))
+            c.commit()
+        await m.answer("📅 Sovg‘a topshirish muddatini kiriting. Masalan: 25-dekabr, 18:00")
+        return
+    if draft["step"] == "deadline":
+        if not 2 <= len(v) <= 60:
+            await m.answer("Muddat 2–60 belgi bo‘lsin. Qayta kiriting:")
+            return
+        code = secrets.token_urlsafe(6).replace("-", "").replace("_", "")[:8]
+        with db() as c:
+            cursor = c.execute("""INSERT INTO games(code,title,budget,deadline,owner_id,created_at)
+                         VALUES(?,?,?,?,?,?)""",
+                      (code, draft["title"], draft["budget"], v, m.from_user.id,
+                       datetime.now(timezone.utc).isoformat()))
+            game_id = cursor.lastrowid
+            c.execute("""INSERT INTO participants
+                         (game_id,user_id,full_name,username,joined_at)
+                         VALUES(?,?,?,?,?)""",
+                      (game_id, m.from_user.id, m.from_user.full_name,
+                       m.from_user.username, datetime.now(timezone.utc).isoformat()))
+            c.execute("DELETE FROM game_drafts WHERE user_id=?", (m.from_user.id,))
+            c.commit()
+        me = await bot.get_me()
+        link = f"https://t.me/{me.username}?start=join_{code}"
+        await m.answer(f"🎉 <b>O‘yin yaratildi!</b>\\n\\n🎄 {draft['title']}\\n"
+                       f"💰 {draft['budget']}\\n📅 {v}\\n\\n🔗 Taklif havolasi:\\n<code>{link}</code>\\n\\n"
+                       "Siz ham avtomatik ishtirokchi sifatida qo‘shildingiz. Boshqalar botga /start bosishi kerak.",
+                       reply_markup=owner_menu(code))
 
 
 @dp.callback_query(F.data.startswith("people:"))
