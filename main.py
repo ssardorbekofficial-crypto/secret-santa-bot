@@ -349,10 +349,15 @@ async def help_cmd(m: Message):
 
 async def telegram_webhook(request: web.Request):
     expected = os.getenv("WEBHOOK_SECRET", "").strip()
-    if expected and request.headers.get("X-Telegram-Bot-Api-Secret-Token", "") != expected:
+    supplied = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+    log.info("Webhook HTTP request received; secret_header_present=%s", bool(supplied))
+    if expected and supplied != expected:
+        log.error("Webhook rejected: configured secret does not match Telegram header")
         raise web.HTTPForbidden(text="Invalid webhook secret")
     try:
         payload = await request.json()
+        log.info("Webhook update received; update_id=%s keys=%s",
+                 payload.get("update_id"), list(payload.keys()))
 
         # Handle the plain /start command directly at the webhook edge.
         # This keeps the essential welcome response independent from FSM/middleware.
@@ -390,12 +395,17 @@ async def on_startup(app: web.Application):
     if not base_url:
         raise RuntimeError("RENDER_EXTERNAL_URL yoki WEBHOOK_BASE_URL sozlanmagan.")
     secret = os.getenv("WEBHOOK_SECRET", "").strip()
+    webhook_url = f"{base_url.rstrip('/')}/webhook"
     await bot.set_webhook(
-        url=f"{base_url.rstrip('/')}/webhook",
+        url=webhook_url,
         secret_token=secret or None,
-        allowed_updates=dp.resolve_used_update_types()
+        allowed_updates=["message", "callback_query"]
     )
-    log.info("Telegram webhook sozlandi")
+    info = await bot.get_webhook_info()
+    log.info(
+        "Telegram webhook configured: expected_url=%s actual_url=%s pending=%s last_error=%s",
+        webhook_url, info.url, info.pending_update_count, info.last_error_message
+    )
 
 
 async def on_cleanup(app: web.Application):
