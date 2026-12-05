@@ -343,6 +343,38 @@ async def rules(q: CallbackQuery):
     )
 
 
+@dp.message(Command("admin"))
+async def admin_stats(m: Message):
+    # Set ADMIN_ID in Render environment variables to your Telegram numeric user ID.
+    admin_id = os.getenv("ADMIN_ID", "").strip()
+    if not admin_id or not admin_id.isdigit() or str(m.from_user.id) != admin_id:
+        await m.answer("⛔ Bu buyruq faqat bot administratori uchun.")
+        return
+
+    today = datetime.now(timezone.utc).date().isoformat()
+    with db() as c:
+        games_total = c.execute("SELECT COUNT(*) FROM games").fetchone()[0]
+        games_open = c.execute("SELECT COUNT(*) FROM games WHERE status='open'").fetchone()[0]
+        games_drawn = c.execute("SELECT COUNT(*) FROM games WHERE status='drawn'").fetchone()[0]
+        games_today = c.execute(
+            "SELECT COUNT(*) FROM games WHERE substr(created_at,1,10)=?", (today,)
+        ).fetchone()[0]
+        users_total = c.execute("SELECT COUNT(DISTINCT user_id) FROM participants").fetchone()[0]
+        participants_total = c.execute("SELECT COUNT(*) FROM participants").fetchone()[0]
+        assignments_total = c.execute("SELECT COUNT(*) FROM assignments").fetchone()[0]
+
+    await m.answer(
+        "📊 <b>SECRET SANTA — ADMIN STATISTIKA</b>\\n\\n"
+        f"👤 Foydalanuvchilar: <b>{users_total}</b>\\n"
+        f"👥 Jami qatnashishlar: <b>{participants_total}</b>\\n"
+        f"🎄 Jami o‘yinlar: <b>{games_total}</b>\\n"
+        f"🟢 Faol o‘yinlar: <b>{games_open}</b>\\n"
+        f"🎲 Qur’a tashlangan: <b>{games_drawn}</b>\\n"
+        f"📅 Bugun yaratilgan o‘yinlar: <b>{games_today}</b>\\n"
+        f"🎁 Biriktirilgan sovg‘alar: <b>{assignments_total}</b>"
+    )
+
+
 @dp.message(Command("help"))
 async def help_cmd(m: Message):
     await m.answer("/start — asosiy menyu\n/help — yordam")
