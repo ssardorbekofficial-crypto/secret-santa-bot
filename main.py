@@ -4,6 +4,7 @@ import os
 import random
 import secrets
 import sqlite3
+import time
 from datetime import datetime, timezone
 
 from aiogram import Bot, Dispatcher, F
@@ -94,6 +95,8 @@ def get_people(game_id):
 
 @dp.message(CommandStart())
 async def start(m: Message, state: FSMContext):
+    started_at = time.perf_counter()
+    log.info("START received user_id=%s", m.from_user.id)
     await state.clear()
     parts = (m.text or "").split(maxsplit=1)
     if len(parts) == 2 and parts[1].startswith("join_"):
@@ -114,6 +117,7 @@ async def start(m: Message, state: FSMContext):
                 msg = "Siz bu o‘yinga avval qo‘shilgansiz 😊"
         await m.answer(f"{msg}\n\n🎄 <b>{game['title']}</b>\n💰 Budjet: {game['budget']}\n"
                        f"📅 Muddat: {game['deadline']}\n\nNatija qur’adan keyin shaxsiy xabarda keladi.")
+        log.info("START join response sent in %.3fs", time.perf_counter() - started_at)
         return
     welcome_text = ("🎅 <b>Secret Santa</b>ga xush kelibsiz!\n\n"
                     "Do‘stlaringiz bilan maxfiy sovg‘a almashing. 🎁")
@@ -126,6 +130,7 @@ async def start(m: Message, state: FSMContext):
         )
     else:
         await m.answer(welcome_text, reply_markup=menu())
+    log.info("START welcome response sent in %.3fs", time.perf_counter() - started_at)
 
 
 @dp.callback_query(F.data == "new")
@@ -343,7 +348,9 @@ async def telegram_webhook(request: web.Request):
     try:
         payload = await request.json()
         update = Update.model_validate(payload, context={"bot": bot})
+        update_started_at = time.perf_counter()
         await dp.feed_update(bot, update)
+        log.info("Webhook update processed in %.3fs", time.perf_counter() - update_started_at)
     except Exception:
         log.exception("Webhook update qayta ishlanmadi")
         raise web.HTTPBadRequest(text="Invalid update")
