@@ -142,7 +142,6 @@ async def new_game(q: CallbackQuery):
                   (q.from_user.id, datetime.now(timezone.utc).isoformat()))
         c.commit()
     await q.message.answer("🎄 O‘yin nomini yuboring:")
-    await q.answer()
 
 
 @dp.message(F.text & ~F.text.startswith("/"))
@@ -213,7 +212,6 @@ async def people(q: CallbackQuery):
     ps = get_people(game["id"])
     names = "\n".join(f"{i}. {p['full_name']}" for i, p in enumerate(ps, 1))
     await q.message.answer(f"👥 <b>Ishtirokchilar: {len(ps)}</b>\n{names or 'Hozircha hech kim yo‘q.'}")
-    await q.answer()
 
 
 @dp.callback_query(F.data.startswith("draw:"))
@@ -259,11 +257,11 @@ async def draw(q: CallbackQuery):
     await q.message.answer(f"🎉 Qur’a yakunlandi!\n📨 Xabar yuborildi: {sent}/{len(ps)}"
         + (f"\n⚠️ Yuborilmagan: {failed}. Ishtirokchilar avval botga /start bosganini tekshiring." if failed else "")
         + "\n\nJuftliklar ro‘yxati tashkilotchiga ko‘rsatilmaydi.")
-    await q.answer("Qur’a tashlandi!")
 
 
 @dp.callback_query(F.data.startswith("cancel:"))
 async def cancel(q: CallbackQuery):
+    await q.answer()
     code = q.data.split(":", 1)[1]
     game = game_by_code(code)
     if not game or game["owner_id"] != q.from_user.id:
@@ -278,6 +276,7 @@ async def cancel(q: CallbackQuery):
 
 @dp.callback_query(F.data == "gift")
 async def my_gift(q: CallbackQuery):
+    await q.answer()
     with db() as c:
         row = c.execute("""SELECT g.title,g.budget,g.deadline,p.full_name
             FROM assignments a JOIN games g ON g.id=a.game_id
@@ -300,6 +299,7 @@ async def my_gift(q: CallbackQuery):
 
 @dp.callback_query(F.data == "rules")
 async def rules(q: CallbackQuery):
+    await q.answer()
     await q.message.answer(
         "📘 <b>SECRET SANTA — BATAFSIL FOYDALANISH YO‘RIQNOMASI</b>\n\n"
         "🎅 <b>Secret Santa nima?</b>\n"
@@ -363,7 +363,7 @@ async def telegram_webhook(request: web.Request):
         await dp.feed_update(bot, update)
     except Exception:
         log.exception("Webhook update qayta ishlanmadi")
-        raise web.HTTPBadRequest(text="Invalid update")
+        # Prevent endless Telegram retries for a failing update.
     return web.Response(text="OK")
 
 
