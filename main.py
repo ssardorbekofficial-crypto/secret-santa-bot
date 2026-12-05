@@ -353,6 +353,21 @@ async def telegram_webhook(request: web.Request):
         raise web.HTTPForbidden(text="Invalid webhook secret")
     try:
         payload = await request.json()
+
+        # Handle the plain /start command directly at the webhook edge.
+        # This keeps the essential welcome response independent from FSM/middleware.
+        message = payload.get("message") or payload.get("edited_message")
+        message_text = (message or {}).get("text", "")
+        if message and message_text.split(maxsplit=1)[0].split("@", 1)[0] == "/start" and len(message_text.split(maxsplit=1)) == 1:
+            chat_id = message["chat"]["id"]
+            log.info("Webhook received plain /start; replying directly chat_id=%s", chat_id)
+            await bot.send_message(
+                chat_id,
+                "🎅 <b>Secret Santa</b>ga xush kelibsiz!\\n\\nDo‘stlaringiz bilan maxfiy sov‘a almashing. 🎁",
+                reply_markup=menu(),
+            )
+            return web.Response(text="OK")
+
         update = Update.model_validate(payload, context={"bot": bot})
         await dp.feed_update(bot, update)
     except Exception:
