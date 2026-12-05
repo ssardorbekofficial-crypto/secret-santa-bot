@@ -93,8 +93,8 @@ def get_people(game_id):
 
 
 @dp.message(CommandStart())
-async def start(m: Message, state: FSMContext):
-    await state.clear()
+async def start(m: Message):
+    log.info("START handler entered: user_id=%s text=%r", m.from_user.id, m.text)
     parts = (m.text or "").split(maxsplit=1)
     if len(parts) == 2 and parts[1].startswith("join_"):
         code = parts[1][5:]
@@ -356,8 +356,12 @@ async def telegram_webhook(request: web.Request):
         update = Update.model_validate(payload, context={"bot": bot})
         await dp.feed_update(bot, update)
     except Exception:
-        log.exception("Webhook update qayta ishlanmadi")
-        # Prevent endless Telegram retries for a failing update.
+        log.exception(
+            "Webhook update qayta ishlanmadi: update_id=%s message_text=%r callback_data=%r",
+            getattr(locals().get("update"), "update_id", None),
+            getattr(getattr(locals().get("update"), "message", None), "text", None),
+            getattr(getattr(locals().get("update"), "callback_query", None), "data", None),
+        )
     return web.Response(text="OK")
 
 
