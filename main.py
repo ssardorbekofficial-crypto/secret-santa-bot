@@ -130,6 +130,7 @@ async def start(m: Message, state: FSMContext):
 
 @dp.callback_query(F.data == "new")
 async def new_game(q: CallbackQuery):
+    await q.answer()
     with db() as c:
         c.execute("""CREATE TABLE IF NOT EXISTS game_drafts (
             user_id INTEGER PRIMARY KEY, step TEXT NOT NULL,
@@ -204,10 +205,10 @@ async def game_creation_steps(m: Message):
 
 @dp.callback_query(F.data.startswith("people:"))
 async def people(q: CallbackQuery):
+    await q.answer()
     code = q.data.split(":", 1)[1]
     game = game_by_code(code)
     if not game or game["owner_id"] != q.from_user.id:
-        await q.answer("Faqat tashkilotchi uchun.", show_alert=True)
         return
     ps = get_people(game["id"])
     names = "\n".join(f"{i}. {p['full_name']}" for i, p in enumerate(ps, 1))
@@ -216,17 +217,15 @@ async def people(q: CallbackQuery):
 
 @dp.callback_query(F.data.startswith("draw:"))
 async def draw(q: CallbackQuery):
+    await q.answer()
     code = q.data.split(":", 1)[1]
     game = game_by_code(code)
     if not game or game["owner_id"] != q.from_user.id:
-        await q.answer("Faqat tashkilotchi qur’a tashlay oladi.", show_alert=True)
         return
     if game["status"] != "open":
-        await q.answer("Qur’a allaqachon tashlangan yoki o‘yin yopilgan.", show_alert=True)
         return
     ps = get_people(game["id"])
     if len(ps) < 3:
-        await q.answer("Kamida 3 ishtirokchi kerak.", show_alert=True)
         return
     givers = [p["user_id"] for p in ps]
     receivers = givers[:]
@@ -235,7 +234,6 @@ async def draw(q: CallbackQuery):
         if all(a != b for a, b in zip(givers, receivers)):
             break
     else:
-        await q.answer("Qur’a yaratilmadi. Qayta urinib ko‘ring.", show_alert=True)
         return
     lookup = {p["user_id"]: p for p in ps}
     with db() as c:
@@ -265,13 +263,11 @@ async def cancel(q: CallbackQuery):
     code = q.data.split(":", 1)[1]
     game = game_by_code(code)
     if not game or game["owner_id"] != q.from_user.id:
-        await q.answer("Faqat tashkilotchi uchun.", show_alert=True)
         return
     with db() as c:
         c.execute("UPDATE games SET status='cancelled' WHERE id=?", (game["id"],))
         c.commit()
     await q.message.answer("⛔ O‘yin bekor qilindi.")
-    await q.answer()
 
 
 @dp.callback_query(F.data == "gift")
@@ -294,7 +290,6 @@ async def my_gift(q: CallbackQuery):
             f"Sovg‘a oladigan inson: {recipient}\nBudjet: {row['budget']}\nMuddat: {row['deadline']}")
     else:
         await q.message.answer("Hozircha siz uchun qur’a natijasi yo‘q.")
-    await q.answer()
 
 
 @dp.callback_query(F.data == "rules")
@@ -345,7 +340,6 @@ async def rules(q: CallbackQuery):
         "• Botdan foydalanishda muammo bo‘lsa, tashkilotchiga murojaat qiling.\n\n"
         "🎄 <b>Yaxshi kayfiyat, samimiy sovg‘alar va unutilmas bayram tilaymiz!</b>"
     )
-    await q.answer()
 
 
 @dp.message(Command("help"))
