@@ -394,6 +394,7 @@ async def on_cleanup(app: web.Application):
 
 def create_app():
     app = web.Application()
+    app.router.add_get("/", health)
     app.router.add_get("/health", health)
     app.router.add_post("/webhook", telegram_webhook)
     app.on_startup.append(on_startup)
