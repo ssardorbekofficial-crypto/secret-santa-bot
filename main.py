@@ -363,7 +363,7 @@ async def telegram_webhook(request: web.Request):
             log.info("Webhook received plain /start; replying directly chat_id=%s", chat_id)
             await bot.send_message(
                 chat_id,
-                "🎅 <b>Secret Santa</b>ga xush kelibsiz!\\n\\nDo‘stlaringiz bilan maxfiy sov‘a almashing. 🎁",
+                "🎅 <b>Secret Santa</b>ga xush kelibsiz!\n\nDo‘stlaringiz bilan maxfiy sovg‘a almashing. 🎁",
                 reply_markup=menu(),
             )
             return web.Response(text="OK")
