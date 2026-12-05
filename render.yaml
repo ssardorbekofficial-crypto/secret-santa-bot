@@ -1,11 +1,14 @@
 services:
-  - type: worker
+  - type: web
     name: secret-santa-bot
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
     envVars:
       - key: BOT_TOKEN
         sync: false
       - key: DB_PATH
         value: /tmp/secret_santa.sqlite3
+      - key: WEBHOOK_SECRET
+        generateValue: true
