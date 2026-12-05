@@ -409,10 +409,10 @@ async def on_startup(app: web.Application):
 
 
 async def on_cleanup(app: web.Application):
-    try:
-        await bot.delete_webhook()
-    finally:
-        await bot.session.close()
+    # Do not delete the Telegram webhook during Render restarts/deploys.
+    # An old instance can shut down after the new instance has configured
+    # the same webhook, accidentally removing the new instance's webhook.
+    await bot.session.close()
 
 
 def create_app():
