@@ -166,17 +166,23 @@ async def set_deadline(m: Message, state: FSMContext):
     data = await state.get_data()
     code = secrets.token_urlsafe(6).replace("-", "").replace("_", "")[:8]
     with db() as c:
-        c.execute("""INSERT INTO games(code,title,budget,deadline,owner_id,created_at)
+        cursor = c.execute("""INSERT INTO games(code,title,budget,deadline,owner_id,created_at)
                      VALUES(?,?,?,?,?,?)""",
                   (code, data["title"], data["budget"], v, m.from_user.id,
                    datetime.now(timezone.utc).isoformat()))
+        game_id = cursor.lastrowid
+        c.execute("""INSERT INTO participants
+                     (game_id,user_id,full_name,username,joined_at)
+                     VALUES(?,?,?,?,?)""",
+                  (game_id, m.from_user.id, m.from_user.full_name,
+                   m.from_user.username, datetime.now(timezone.utc).isoformat()))
         c.commit()
     await state.clear()
     me = await bot.get_me()
     link = f"https://t.me/{me.username}?start=join_{code}"
     await m.answer(f"🎉 <b>O‘yin yaratildi!</b>\n\n🎄 {data['title']}\n"
                    f"💰 {data['budget']}\n📅 {v}\n\n🔗 Taklif havolasi:\n<code>{link}</code>\n\n"
-                   "Ishtirokchilar botga /start bosishi kerak.",
+                   "Siz ham avtomatik ishtirokchi sifatida qo‘shildingiz. Boshqalar botga /start bosishi kerak.",
                    reply_markup=owner_menu(code))
 
 
