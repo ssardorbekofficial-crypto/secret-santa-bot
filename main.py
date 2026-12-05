@@ -145,7 +145,7 @@ async def new_game(q: CallbackQuery):
     await q.answer()
 
 
-@dp.message(F.text)
+@dp.message(F.text & ~F.text.startswith("/"))
 async def game_creation_steps(m: Message):
     # SQLite draft keeps the creation flow across server restarts.
     with db() as c:
