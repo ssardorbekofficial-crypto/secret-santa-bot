@@ -227,7 +227,7 @@ async def draw(q: CallbackQuery):
         target = lookup[receiver]
         try:
             await bot.send_message(giver, f"🎅 <b>Secret Santa natijasi!</b>\n\n"
-                f"Siz sovg‘ani 🎁 <b>{target['full_name']}</b> uchun tayyorlaysiz.\n\n"
+                f"Siz sovg‘ani 🎁 <a href=\"tg://user?id={target['user_id']}\">{target['full_name']}</a> uchun tayyorlaysiz.\n\n"
                 f"💰 Budjet: {game['budget']}\n📅 Muddat: {game['deadline']}\n\n🤫 Sir saqlang!")
             sent += 1
         except Exception:
@@ -261,8 +261,15 @@ async def my_gift(q: CallbackQuery):
             JOIN participants p ON p.game_id=a.game_id AND p.user_id=a.receiver_id
             WHERE a.giver_id=? ORDER BY g.id DESC LIMIT 1""", (q.from_user.id,)).fetchone()
     if row:
+        with db() as c:
+            assignment = c.execute("""SELECT a.receiver_id FROM assignments a
+                WHERE a.giver_id=? ORDER BY a.game_id DESC LIMIT 1""",
+                (q.from_user.id,)).fetchone()
+        receiver_id = assignment["receiver_id"] if assignment else None
+        recipient = (f'<a href="tg://user?id={receiver_id}">{row["full_name"]}</a>'
+                     if receiver_id else f'<b>{row["full_name"]}</b>')
         await q.message.answer(f"🎁 <b>Sizning natijangiz</b>\n\nO‘yin: {row['title']}\n"
-            f"Sovg‘a oladigan inson: <b>{row['full_name']}</b>\nBudjet: {row['budget']}\nMuddat: {row['deadline']}")
+            f"Sovg‘a oladigan inson: {recipient}\nBudjet: {row['budget']}\nMuddat: {row['deadline']}")
     else:
         await q.message.answer("Hozircha siz uchun qur’a natijasi yo‘q.")
     await q.answer()
